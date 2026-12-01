@@ -2,7 +2,7 @@
 # Lock the Drupal installer (install.php, core/install.php) once the site is installed.
 #
 # Apache refuses the installer when the flag file exists (quant-drupal-installer.conf). This script
-# creates the flag file when drush reports a successful bootstrap. If the site is not installed yet
+# creates the flag file when Drupal reports that its installer has finished. If the site is not installed yet
 # (a new site, or a Drupal CMS volume that is still being copied), a background check runs every
 # QUANT_DRUPAL_INSTALLER_CHECK_INTERVAL seconds (default 30) and locks the installer after setup.
 #
@@ -21,9 +21,11 @@ is_drupal_image() {
     grep -qs '"drupal/core' "$PROJECT_ROOT/composer.json" /usr/src/*/composer.json
 }
 
+# Drupal sets the state value install_task to "done" only when the installer finishes. A drush
+# bootstrap alone can succeed part way through a browser install, and a lock then would break it.
 is_installed() {
     [ -x "$PROJECT_ROOT/vendor/bin/drush" ] || return 1
-    (cd "$PROJECT_ROOT" && vendor/bin/drush status --fields=bootstrap 2>/dev/null) | grep -q "Successful"
+    (cd "$PROJECT_ROOT" && vendor/bin/drush state:get install_task 2>/dev/null) | grep -qx "done"
 }
 
 lock() {
