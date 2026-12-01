@@ -162,6 +162,11 @@ WordPress-specific tuning (Wordfence wflogs relocation, the OPcache reset mu-plu
 #### Apache
 - `DOCUMENT_ROOT` - Override the Apache document root (default: /var/www/html)
 
+#### Drupal installer lock
+In a Drupal image, Apache refuses `/install.php` and `/core/install.php` (403) once the site is installed. At startup, `05-drupal-installer-lock.sh` asks drush whether Drupal bootstraps. If it does not yet (a new site), the script checks again in the background and locks the installer as soon as setup finishes. The rule has no effect in images that are not Drupal.
+- `QUANT_DRUPAL_INSTALLER` - Set to `open` and redeploy to keep the installer reachable, for example to reinstall a site. Remove it afterwards.
+- `QUANT_DRUPAL_INSTALLER_CHECK_INTERVAL` - Seconds between checks while a new site is not installed (default: 30)
+
 ### File Storage
 
 The application mounts your local `src/` directory to `/var/www/html` for development. A persistent volume is available at `/var/www/html/data` for application data.

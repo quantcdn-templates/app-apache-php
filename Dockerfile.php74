@@ -187,6 +187,10 @@ RUN a2enconf quant-host-snippet
 COPY quant/apache/quant-health.conf /etc/apache2/conf-available/quant-health.conf
 RUN mkdir -p /usr/local/share/quant && echo ok > /usr/local/share/quant/health.txt && a2enconf quant-health
 
+# Drupal installer lock: refuses install.php after Drupal is installed (see 05-drupal-installer-lock.sh)
+COPY quant/apache/quant-drupal-installer.conf /etc/apache2/conf-available/quant-drupal-installer.conf
+RUN a2enconf quant-drupal-installer
+
 # TEMPORARY/EOL — CVE-2026-109618/109619: PHP 7.4 will not get the upstream fix,
 # so block multipart/form-data POST at Apache by DEFAULT (opt back in with env
 # var QUANT_ALLOW_MULTIPART=true). 7.4-only; the PHP 8.x images get the patch.

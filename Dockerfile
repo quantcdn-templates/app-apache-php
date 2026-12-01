@@ -167,6 +167,10 @@ RUN a2enconf quant-host-snippet
 COPY quant/apache/quant-health.conf /etc/apache2/conf-available/quant-health.conf
 RUN mkdir -p /usr/local/share/quant && echo ok > /usr/local/share/quant/health.txt && a2enconf quant-health
 
+# Drupal installer lock: refuses install.php after Drupal is installed (see 05-drupal-installer-lock.sh)
+COPY quant/apache/quant-drupal-installer.conf /etc/apache2/conf-available/quant-drupal-installer.conf
+RUN a2enconf quant-drupal-installer
+
 RUN sed -i '/DocumentRoot \/var\/www\/html/a\\n\t# Quant Host header override\n\tIncludeOptional /etc/apache2/conf-enabled/quant-host-snippet.conf' /etc/apache2/sites-available/000-default.conf
 
 # Install Composer for PHP dependency management
