@@ -116,6 +116,21 @@ RUN set -ex; \
     php -m | grep -qix apcu && php -m | grep -qix imagick && php -m | grep -qix redis && \
     test -f /opt/rds-ca-certs/rds-ca-cert-bundle.pem
 
+# Re-apply Debian security updates on every build so the image never ships
+# with pending updates (the same pattern as Dockerfile.php74). Without this,
+# the install layer above is served from the CI layer cache whenever its key
+# is unchanged, its apt-get update/upgrade never re-runs, and published tags
+# keep shipping package versions that Debian has already fixed (2026-12-02:
+# :latest shipped libzstd1 1.5.7+dfsg-1 while deb13u1 was available).
+# CACHEBUST changes per CI run (already passed as a build-arg by ci.yml) to
+# invalidate just this layer; the install layer stays cached.
+ARG CACHEBUST=unset
+RUN set -eux; \
+    echo "cachebust=${CACHEBUST}"; \
+    apt-get update; \
+    apt-get upgrade -y; \
+    rm -rf /var/lib/apt/lists/*
+
 # Remap www-data to UID/GID 1000 to match shared filesystem access points
 RUN groupmod -g 1000 www-data && \
     usermod -u 1000 -g 1000 www-data && \
