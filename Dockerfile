@@ -41,6 +41,12 @@ RUN set -ex; \
     else \
         GD_CONFIGURE_OPTIONS="--with-freetype --with-jpeg=/usr --with-webp"; \
     fi; \
+    # PHP 8.5+ compiles OPcache into the binary; installing it as an extension fails.
+    if php -r 'exit(PHP_VERSION_ID >= 80500 ? 0 : 1);'; then \
+        OPCACHE_EXT=""; \
+    else \
+        OPCACHE_EXT="opcache"; \
+    fi; \
     docker-php-ext-configure gd $GD_CONFIGURE_OPTIONS \
     && \
     docker-php-ext-install -j "$(nproc)" \
@@ -49,7 +55,7 @@ RUN set -ex; \
         gd \
         intl \
         mysqli \
-        opcache \
+        $OPCACHE_EXT \
         pdo_mysql \
         pdo_pgsql \
         sockets \
@@ -58,8 +64,17 @@ RUN set -ex; \
     # Install PECL extensions (pin imagick on older PHP)
     if php -r 'exit(PHP_VERSION_ID < 80000 ? 0 : 1);'; then \
         pecl install -o -f apcu imagick-3.7.0 redis; \
-    else \
+    elif command -v pecl >/dev/null 2>&1; then \
         pecl install -o -f apcu imagick redis; \
+    else \
+        # PHP 8.6+ images ship without PEAR/pecl: build the same PECL releases from source.
+        docker-php-source extract; \
+        for ext in apcu imagick redis; do \
+            mkdir -p "/usr/src/php/ext/$ext"; \
+            curl -fsSL "https://pecl.php.net/get/$ext" | tar -xz --strip-components=1 -C "/usr/src/php/ext/$ext"; \
+        done; \
+        docker-php-ext-install -j "$(nproc)" apcu imagick redis; \
+        docker-php-source delete; \
     fi; \
     docker-php-ext-enable apcu imagick redis && \
     rm -rf /tmp/pear && \
