@@ -8,6 +8,9 @@ Package: *
 Pin: origin packages.sury.org
 Pin-Priority: 100
 
-Package: php7.4* libapache2-mod-php7.4 php-common
+# Sury's PHP 7.4 builds link against a newer PCRE2 than Debian trixie has
+# (php7.4-cli Depends: libpcre2-8-0 (>= 10.47); trixie has 10.46), so PCRE2
+# must come from Sury too (2026-12-11).
+Package: php7.4* libapache2-mod-php7.4 php-common libpcre2-8-0
 Pin: origin packages.sury.org
 Pin-Priority: 500

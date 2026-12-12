@@ -40,7 +40,7 @@ jobs:
       # patched 8.x bases still publish during the CVE-2026-109618/109619 rollout.
       fail-fast: false
       matrix:
-        php_version: ['7.4', '8.2', '8.3', '8.4']
+        php_version: ['7.4', '8.2', '8.3', '8.4', '8.5']
         include:
           - php_version: '7.4'
             # Debian trixie + packages.sury.org; see Dockerfile.php74
@@ -52,6 +52,8 @@ jobs:
           - php_version: '8.4'
             debian_version: 'trixie'
             is_default: true
+          - php_version: '8.5'
+            debian_version: 'trixie'
 
     steps:
       - name: Checkout repository
@@ -134,14 +136,14 @@ jobs:
         run: |
           # Test that the container starts and Apache is responding
           docker run -d --name test-apache-php-${{ matrix.php_version }} \
-            -p 808${{ matrix.php_version == '8.2' && '2' || matrix.php_version == '8.3' && '3' || '4' }}:80 \
+            -p 8080:80 \
             -e DB_HOST=test-host \
             -e DB_DATABASE=test-db \
             temp-build:latest
           
           sleep 10
           # Test that Apache is running and serving PHP
-          curl -f http://localhost:808${{ matrix.php_version == '8.2' && '2' || matrix.php_version == '8.3' && '3' || '4' }}/ || exit 1
+          curl -f http://localhost:8080/ || exit 1
           
           # Clean up
           docker stop test-apache-php-${{ matrix.php_version }}
@@ -151,8 +153,8 @@ jobs:
         if: matrix.is_default
         run: |
           echo "## Apache+PHP Template Build Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **PHP Versions Built**: 7.4, 8.2, 8.3, 8.4" >> $GITHUB_STEP_SUMMARY
+          echo "- **PHP Versions Built**: 7.4, 8.2, 8.3, 8.4, 8.5" >> $GITHUB_STEP_SUMMARY
           echo "- **Default PHP Version**: 8.4 (:latest tag)" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tags Generated**: :7.4, :8.2, :8.3, :8.4, :latest" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tags Generated**: :7.4, :8.2, :8.3, :8.4, :8.5, :latest" >> $GITHUB_STEP_SUMMARY
           echo "- **Base Image**: php:<version>-apache-trixie (8.x); debian:trixie + packages.sury.org (7.4)" >> $GITHUB_STEP_SUMMARY
           echo "- **Registry**: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> $GITHUB_STEP_SUMMARY
