@@ -118,7 +118,8 @@ jobs:
           file: ${{ matrix.dockerfile || 'Dockerfile' }}
           pull: true
           platforms: linux/amd64,linux/arm64
-          push: true
+          # A pull request from a fork has no write access to the registry, so it only builds.
+          push: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
@@ -130,7 +131,7 @@ jobs:
             type=registry,ref=ghcr.io/quantcdn-templates/app-apache-php:cache-php${{ matrix.php_version }}
           cache-to: |
             type=gha,mode=max,scope=php${{ matrix.php_version }}
-            type=registry,ref=ghcr.io/quantcdn-templates/app-apache-php:cache-php${{ matrix.php_version }},mode=max
+            ${{ github.event_name != 'pull_request' && format('type=registry,ref=ghcr.io/quantcdn-templates/app-apache-php:cache-php{0},mode=max', matrix.php_version) || '' }}
 
       - name: Test container
         run: |
