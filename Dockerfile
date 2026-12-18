@@ -61,17 +61,24 @@ RUN set -ex; \
         sockets \
         zip \
     && \
-    # Install PECL extensions (pin imagick on older PHP)
-    if php -r 'exit(PHP_VERSION_ID < 80000 ? 0 : 1);'; then \
-        pecl install -o -f apcu imagick-3.7.0 redis; \
-    elif command -v pecl >/dev/null 2>&1; then \
-        pecl install -o -f apcu imagick redis; \
+    # Install PECL extensions (pin imagick on older PHP). pecl.php.net can answer a download with HTTP 500
+    # under load (2026-12-17, PHP security release day: apcu failed in 4 builds while imagick and redis
+    # worked). pecl install does not fail the whole list for one bad download, so retry until all three
+    # extension files exist, up to 5 tries with a growing pause.
+    if php -r 'exit(PHP_VERSION_ID < 80000 ? 0 : 1);'; then PECL_EXTS="apcu imagick-3.7.0 redis"; else PECL_EXTS="apcu imagick redis"; fi; \
+    if command -v pecl >/dev/null 2>&1; then \
+        extDir="$(php -r 'echo ini_get("extension_dir");')"; \
+        for try in 1 2 3 4 5; do \
+            pecl install -o -f $PECL_EXTS || true; \
+            if [ -f "$extDir/apcu.so" ] && [ -f "$extDir/imagick.so" ] && [ -f "$extDir/redis.so" ]; then break; fi; \
+            echo "PECL extensions incomplete after try $try; retrying"; sleep $((try * 15)); \
+        done; \
     else \
         # PHP 8.6+ images ship without PEAR/pecl: build the same PECL releases from source.
         docker-php-source extract; \
         for ext in apcu imagick redis; do \
             mkdir -p "/usr/src/php/ext/$ext"; \
-            curl -fsSL "https://pecl.php.net/get/$ext" | tar -xz --strip-components=1 -C "/usr/src/php/ext/$ext"; \
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 "https://pecl.php.net/get/$ext" | tar -xz --strip-components=1 -C "/usr/src/php/ext/$ext"; \
         done; \
         docker-php-ext-install -j "$(nproc)" apcu imagick redis; \
         docker-php-source delete; \
