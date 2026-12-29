@@ -88,6 +88,10 @@ jobs:
         if: matrix.php_version == '7.4'
         run: tests/php74/run-tests.sh temp-build:latest
 
+      - name: Test the PHP-FPM option
+        if: matrix.php_version != '7.4'
+        run: tests/php-fpm.sh temp-build:latest
+
       - name: Verify PHP version
         id: php-version
         run: |

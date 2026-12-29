@@ -146,6 +146,12 @@ Key environment variables you can configure:
 - `PHP_MAX_EXECUTION_TIME` - Max script execution time in seconds (default: 300)
 - `PHP_MAX_INPUT_TIME` - Max input parsing time in seconds (default: 300)
 
+#### PHP-FPM (optional, for small containers)
+- `PHP_FPM` - Set to 1 to run PHP in a small PHP-FPM pool next to Apache, in the same container (default: 0, mod_php). Static files, idle connections and `/_quant/health` then never wait for a PHP process. Not available in the PHP 7.4 image.
+- `PHP_FPM_WORKERS` - Number of PHP processes (default: task memory / 128 MB, from 4 to 64)
+
+With PHP-FPM, `php_value` and `php_flag` lines in `.htaccess` have no effect. The start script carries over `auto_prepend_file` (the Wordfence firewall loader), and Apache denies PHP files in `wp-content/uploads`. A `php_value` line outside an `<IfModule mod_php.c>` block gives a 500 error, so remove such lines first.
+
 #### OPcache (shared filesystem/network-storage I/O tuning)
 - `PHP_OPCACHE_VALIDATE_TIMESTAMPS` - Re-stat cached files for changes (default: 1). Set to 0 on billed network storage (shared filesystem) to eliminate stat traffic; code changes then require an opcache reset — provided by the WordPress reset mu-plugin (see below) for admin-driven changes, or a force-new-deployment.
 - `PHP_OPCACHE_REVALIDATE_FREQ` - Seconds between re-stats when validation is on (default: 3600)

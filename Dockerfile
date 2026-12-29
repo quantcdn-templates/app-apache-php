@@ -1,6 +1,8 @@
 ARG PHP_VERSION=8.4
 ARG DEBIAN_VERSION=trixie
 # PHP 8.2+ on the official images. PHP 7.4 builds from Dockerfile.php74.
+FROM php:${PHP_VERSION}-fpm-${DEBIAN_VERSION} AS fpm
+
 FROM php:${PHP_VERSION}-apache-${DEBIAN_VERSION}
 
 # Update system packages for security
@@ -201,6 +203,12 @@ EOF
 RUN a2enconf quant-host-snippet
 
 # Static health endpoint for load balancer checks (/_quant/health), served without PHP or the docroot
+# Optional PHP-FPM (PHP_FPM=1), off by default. The build stops if its version differs from the PHP of this image.
+COPY --from=fpm /usr/local/sbin/php-fpm /usr/local/sbin/php-fpm
+COPY quant/apache/quant-php-fpm.conf /etc/apache2/conf-available/quant-php-fpm.conf
+RUN [ "$(php-fpm -v | cut -d' ' -f2 | head -1)" = "$(php -r 'echo PHP_VERSION;')" ] && \
+    mv /usr/local/bin/apache2-foreground /usr/local/bin/apache2-foreground-original
+COPY quant/bin/apache2-foreground /usr/local/bin/apache2-foreground
 COPY quant/apache/quant-health.conf /etc/apache2/conf-available/quant-health.conf
 RUN mkdir -p /usr/local/share/quant && echo ok > /usr/local/share/quant/health.txt && a2enconf quant-health
 
