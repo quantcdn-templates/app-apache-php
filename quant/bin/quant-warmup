@@ -1,0 +1,21 @@
+#!/bin/bash
+# Loads the home page once, so that the PHP code cache is full before the load balancer sends visitors.
+# While /run/quant-warming exists, only the load balancer health check gets a 503 (quant-warmup.conf).
+# It always ends: after QUANT_WARMUP_MAX seconds (default 60) the container reports healthy anyway.
+FLAG=/run/quant-warming
+END=$(( SECONDS + ${QUANT_WARMUP_MAX:-60} ))
+trap 'rm -f "$FLAG"' EXIT
+
+page() { # page <host>: prints "<status> <redirect address>"
+    curl -s -o /dev/null -m "$(( END - SECONDS > 1 ? END - SECONDS : 1 ))" -w '%{http_code} %{redirect_url}' \
+        -A quant-warmup -H "Host: $1" -H 'X-Forwarded-Proto: https' "http://127.0.0.1${QUANT_WARMUP_PATH:-/}"
+}
+
+until curl -s -o /dev/null -m 2 http://127.0.0.1/_quant/health || [ "$SECONDS" -ge "$END" ]; do sleep 0.2; done
+read -r CODE TARGET <<< "$(page localhost)"
+if [ -n "$TARGET" ]; then
+    # The site redirects to its own address: load the page again with that host name.
+    HOST="${TARGET#*://}"
+    read -r CODE TARGET <<< "$(page "${HOST%%/*}")"
+fi
+echo "✅ Warm-up: status ${CODE:-none} after ${SECONDS} s"

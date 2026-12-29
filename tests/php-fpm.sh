@@ -50,6 +50,19 @@ start 1
 is "on: PHP is blocked in wp-content/uploads" "$(code /wp-content/uploads/t.php)" 403
 common on fpm-fcgi "Basic abc"
 
+lb() { in_c "curl -s -o /dev/null -m 5 -A ELB-HealthChecker/2.0 -w '%{http_code}' http://localhost$1"; }
+start 0
+is "off: no warm-up" "$(lb /_quant/health)" 200
+in_c 'touch /run/quant-warming'
+is "warm-up: the load balancer gets 503 on the health path" "$(lb /_quant/health)" 503
+is "warm-up: the load balancer gets 503 on a page" "$(lb /t.php)" 503
+is "warm-up: a visitor gets the page" "$(code /t.php)" 200
+
+start 1
+for _ in $(seq 20); do [ "$(lb /_quant/health)" = 200 ] && break; sleep 0.5; done
+is "on: healthy after the warm-up" "$(lb /_quant/health)" 200
+is "on: the warm-up ran" "$(docker logs "$CID" 2>&1 | grep -c 'Warm-up: status')" 1
+
 start 1
 in_c 'pkill -KILL -o php-fpm'
 sleep 3

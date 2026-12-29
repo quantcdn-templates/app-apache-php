@@ -210,7 +210,9 @@ COPY quant/apache/quant-php-fpm.conf /etc/apache2/conf-available/quant-php-fpm.c
 COPY --from=fpm /php-fpm-version /tmp/php-fpm-version
 RUN [ "$(cat /tmp/php-fpm-version)" = "$(php -r 'echo PHP_VERSION;')" ] && rm /tmp/php-fpm-version && \
     mv /usr/local/bin/apache2-foreground /usr/local/bin/apache2-foreground-original
-COPY quant/bin/apache2-foreground /usr/local/bin/apache2-foreground
+COPY quant/bin/apache2-foreground quant/bin/quant-warmup /usr/local/bin/
+COPY quant/apache/quant-warmup.conf /etc/apache2/conf-available/quant-warmup.conf
+RUN a2enconf quant-warmup
 COPY quant/apache/quant-health.conf /etc/apache2/conf-available/quant-health.conf
 RUN mkdir -p /usr/local/share/quant && echo ok > /usr/local/share/quant/health.txt && a2enconf quant-health
 

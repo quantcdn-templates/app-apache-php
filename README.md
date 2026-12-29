@@ -149,6 +149,8 @@ Key environment variables you can configure:
 #### PHP-FPM (optional, for small containers)
 - `PHP_FPM` - Set to 1 to run PHP in a small PHP-FPM pool next to Apache, in the same container (default: 0, mod_php). Static files, idle connections and `/_quant/health` then never wait for a PHP process. Not available in the PHP 7.4 image.
 - `PHP_FPM_WORKERS` - Number of PHP processes (default: task memory / 128 MB, from 4 to 64)
+- `QUANT_WARMUP` - Load the home page once before the container reports healthy, so that a deploy does not send visitors to a cold PHP cache (default: on with `PHP_FPM=1`, else off; 1 or 0 sets it)
+- `QUANT_WARMUP_PATH`, `QUANT_WARMUP_MAX` - Page to load (default: /) and the time limit in seconds (default: 60). After the limit the container reports healthy anyway.
 
 With PHP-FPM, `php_value` and `php_flag` lines in `.htaccess` have no effect. The start script carries over `auto_prepend_file` (the Wordfence firewall loader), and Apache denies PHP files in `wp-content/uploads`. A `php_value` line outside an `<IfModule mod_php.c>` block gives a 500 error, so remove such lines first.
 
