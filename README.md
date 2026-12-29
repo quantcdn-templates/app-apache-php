@@ -152,7 +152,7 @@ Key environment variables you can configure:
 - `QUANT_WARMUP` - Load the home page once before the container reports healthy, so that a deploy does not send visitors to a cold PHP cache (default: on with `PHP_FPM=1`, else off; 1 or 0 sets it)
 - `QUANT_WARMUP_PATH`, `QUANT_WARMUP_MAX` - Page to load (default: /) and the time limit in seconds (default: 60). After the limit the container reports healthy anyway.
 
-With PHP-FPM, `php_value` and `php_flag` lines in `.htaccess` have no effect. The start script carries over `auto_prepend_file` (the Wordfence firewall loader), and Apache denies PHP files in `wp-content/uploads`. A `php_value` line outside an `<IfModule mod_php.c>` block gives a 500 error, so remove such lines first.
+With PHP-FPM, `php_value` and `php_flag` lines in `.htaccess` have no effect. The start script carries over `auto_prepend_file` (the Wordfence firewall loader), and Apache denies PHP files in `wp-content/uploads`. `.user.ini` files are ignored, as with mod_php. If the `.htaccess` in the document root has a `php_value` or `php_flag` line outside an `<IfModule mod_php.c>` block, the container logs a warning and stays on mod_php, because such a line gives a 500 error without it. Check `.htaccess` files in subfolders yourself.
 
 #### OPcache (shared filesystem/network-storage I/O tuning)
 - `PHP_OPCACHE_VALIDATE_TIMESTAMPS` - Re-stat cached files for changes (default: 1). Set to 0 on billed network storage (shared filesystem) to eliminate stat traffic; code changes then require an opcache reset — provided by the WordPress reset mu-plugin (see below) for admin-driven changes, or a force-new-deployment.
