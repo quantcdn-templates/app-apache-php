@@ -111,6 +111,8 @@ RUN set -eux; \
 # the environment can override, and run/lock/log directories for www-data.
 COPY php74/apache/docker-php.conf /etc/apache2/conf-available/docker-php.conf
 COPY php74/apache/php7.4.conf /etc/apache2/mods-available/php7.4.conf
+# Images built on this one can update packages without a question about the file above.
+COPY php74/apt/quant-keep-config /etc/dpkg/dpkg.cfg.d/quant-keep-config
 RUN set -eux; \
     a2dismod -f mpm_event mpm_worker || true; \
     a2enmod mpm_prefork php7.4; \

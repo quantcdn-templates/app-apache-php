@@ -1,0 +1,3 @@
+# Keep the configuration files of this image when a package update brings a new version of them.
+# Without this, an image built on top fails: dpkg asks a question that nobody can answer in a build.
+force-confold

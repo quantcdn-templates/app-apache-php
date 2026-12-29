@@ -1,0 +1,33 @@
+#!/bin/bash
+# With mod_php (default) this is the original apache2-foreground.
+# With PHP-FPM it runs both processes; if one stops, the container stops and the platform replaces it.
+FPM_ON=""
+[ ! -e /etc/apache2/conf-enabled/quant-php-fpm.conf ] || FPM_ON=1
+
+# Warm-up: on with PHP-FPM, else only with QUANT_WARMUP=1. QUANT_WARMUP=0 turns it off.
+if [ "${QUANT_WARMUP:-${FPM_ON:-0}}" = "1" ] && touch /run/quant-warming 2>/dev/null; then
+    quant-warmup &
+fi
+
+[ -n "$FPM_ON" ] || exec apache2-foreground-original "$@"
+
+rm -f /run/php-fpm.sock
+php-fpm -F &
+FPM=$!
+until [ -S /run/php-fpm.sock ] || ! kill -0 "$FPM" 2>/dev/null; do sleep 0.1; done
+apache2-foreground-original "$@" &
+WEB=$!
+
+# shellcheck disable=SC2329 # runs through trap
+stop() {
+    trap '' TERM INT WINCH
+    kill -WINCH "$WEB" 2>/dev/null; wait "$WEB"
+    kill -QUIT "$FPM" 2>/dev/null; wait "$FPM"
+    exit 0
+}
+trap stop TERM INT WINCH
+
+wait -n "$FPM" "$WEB"
+echo "PHP-FPM or Apache stopped; stopping the container" >&2
+kill -TERM "$FPM" "$WEB" 2>/dev/null
+exit 1
