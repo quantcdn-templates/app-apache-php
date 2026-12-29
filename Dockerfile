@@ -2,6 +2,7 @@ ARG PHP_VERSION=8.4
 ARG DEBIAN_VERSION=trixie
 # PHP 8.2+ on the official images. PHP 7.4 builds from Dockerfile.php74.
 FROM php:${PHP_VERSION}-fpm-${DEBIAN_VERSION} AS fpm
+RUN php -r 'echo PHP_VERSION;' > /php-fpm-version
 
 FROM php:${PHP_VERSION}-apache-${DEBIAN_VERSION}
 
@@ -206,7 +207,8 @@ RUN a2enconf quant-host-snippet
 # Optional PHP-FPM (PHP_FPM=1), off by default. The build stops if its version differs from the PHP of this image.
 COPY --from=fpm /usr/local/sbin/php-fpm /usr/local/sbin/php-fpm
 COPY quant/apache/quant-php-fpm.conf /etc/apache2/conf-available/quant-php-fpm.conf
-RUN [ "$(php-fpm -v | cut -d' ' -f2 | head -1)" = "$(php -r 'echo PHP_VERSION;')" ] && \
+COPY --from=fpm /php-fpm-version /tmp/php-fpm-version
+RUN [ "$(cat /tmp/php-fpm-version)" = "$(php -r 'echo PHP_VERSION;')" ] && rm /tmp/php-fpm-version && \
     mv /usr/local/bin/apache2-foreground /usr/local/bin/apache2-foreground-original
 COPY quant/bin/apache2-foreground /usr/local/bin/apache2-foreground
 COPY quant/apache/quant-health.conf /etc/apache2/conf-available/quant-health.conf
