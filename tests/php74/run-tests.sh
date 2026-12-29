@@ -38,6 +38,7 @@ cleanup() { [ -n "$CID" ] && docker rm -f "$CID" >/dev/null 2>&1; }
 trap cleanup EXIT
 
 static_checks() {
+  check "package updates keep the config files of the image" "grep -qx force-confold /etc/dpkg/dpkg.cfg.d/quant-keep-config"
   check "PHP is 7.4" 'php -r "exit(PHP_MAJOR_VERSION . \".\" . PHP_MINOR_VERSION === \"7.4\" ? 0 : 1);"'
   check "extensions of the official 7.4 image are loaded" '
     for e in apcu bcmath ctype curl dom exif fileinfo gd iconv imagick intl json mbstring mysqli \
