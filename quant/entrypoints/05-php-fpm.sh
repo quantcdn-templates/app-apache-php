@@ -11,6 +11,21 @@ if ! command -v php-fpm >/dev/null 2>&1; then
     exit 0
 fi
 
+HTACCESS="${DOCUMENT_ROOT:-/var/www/html}/.htaccess"
+
+# A php_value or php_flag line outside an <IfModule> block gives a 500 error on every page without mod_php.
+unguarded_php_line() {
+    awk 'tolower($1) ~ /^<ifmodule/ { depth++ }
+         tolower($1) ~ /^<\/ifmodule/ { depth-- }
+         depth == 0 && tolower($1) ~ /^php_(value|flag)$/ { print FNR; exit }' "$HTACCESS" 2>/dev/null
+}
+
+LINE="$(unguarded_php_line)"
+if [ -n "$LINE" ]; then
+    echo "⚠️  PHP_FPM=1 ignored: $HTACCESS line $LINE sets a PHP option outside <IfModule mod_php.c>" >&2
+    exit 0
+fi
+
 default_workers() {
     local mb n
     mb="$(curl -fsS -m 2 "${ECS_CONTAINER_METADATA_URI_V4:-http://127.0.0.1:9}/task" 2>/dev/null \
@@ -26,7 +41,6 @@ WORKERS="${PHP_FPM_WORKERS:-}"
 SPARE=$(( WORKERS < 3 ? WORKERS : 3 ))
 
 # PHP-FPM ignores php_value lines in .htaccess. Keep the one that matters: the Wordfence firewall loader.
-HTACCESS="${DOCUMENT_ROOT:-/var/www/html}/.htaccess"
 PREPEND="$(sed -nE "s/^[[:space:]]*php_value[[:space:]]+auto_prepend_file[[:space:]]+['\"]?([^'\"]+)['\"]?[[:space:]]*$/\1/p" "$HTACCESS" 2>/dev/null | head -1)"
 [ -f "$PREPEND" ] || PREPEND=""
 
@@ -50,6 +64,9 @@ catch_workers_output = yes
 decorate_workers_output = no
 ${PREPEND:+php_value[auto_prepend_file] = ${PREPEND}}
 EOF2
+
+# mod_php never read .user.ini files. Keep it so: an old file can point to a path that does not exist here.
+echo 'user_ini.filename =' > /usr/local/etc/php/conf.d/zz-no-user-ini.ini
 
 a2dismod -q -f php mpm_prefork >/dev/null
 a2enmod -q mpm_event proxy_fcgi setenvif >/dev/null
